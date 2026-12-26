@@ -1,0 +1,422 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Cấu hình
+local KEY_PREFIX = "VoidHub"
+local KEY_SUFFIX = "hak"
+local GET_KEY_URL = "https://link4m.net/depavst"
+local SAVE_FILE = "voidhub_key.json"
+local KEY_DURATION = 86400 -- 24 giờ (tính bằng giây)
+
+local function isValidKey(input)
+	if type(input) ~= "string" then
+		return false
+	end
+	local trimmed = input:match("^%s*(.-)%s*$")
+	if #trimmed < (#KEY_PREFIX + #KEY_SUFFIX) then
+		return false
+	end
+	return trimmed:sub(1, #KEY_PREFIX) == KEY_PREFIX
+		and trimmed:sub(-#KEY_SUFFIX) == KEY_SUFFIX
+end
+
+local function loadMainUI()
+	loadstring(game:HttpGet("https://flowauth.net/v1/ui/4bb1659e2870e21f32a8c7aff4e32af6.lua"))()
+end
+
+-- Lưu key kèm thời gian hết hạn
+local function saveKey(key)
+	if not writefile then return end
+	local data = {
+		key = key,
+		expires = os.time() + KEY_DURATION,
+	}
+	pcall(function()
+		writefile(SAVE_FILE, HttpService:JSONEncode(data))
+	end)
+end
+
+-- Kiểm tra key đã lưu còn hạn không
+local function hasValidSavedKey()
+	if not (isfile and readfile and isfile(SAVE_FILE)) then
+		return false
+	end
+
+	local ok, decoded = pcall(function()
+		return HttpService:JSONDecode(readfile(SAVE_FILE))
+	end)
+
+	if ok and type(decoded) == "table" then
+		if decoded.expires and os.time() < decoded.expires and isValidKey(decoded.key) then
+			return true
+		end
+	end
+
+	if delfile then
+		pcall(function()
+			delfile(SAVE_FILE)
+		end)
+	end
+	return false
+end
+
+-- Nếu còn key hợp lệ thì vào thẳng UI chính
+if hasValidSavedKey() then
+	local ok, err = pcall(loadMainUI)
+	if not ok then
+		warn("Failed to load UI:", err)
+	end
+	return
+end
+
+if playerGui:FindFirstChild("VoidHubKeySystem") then
+	playerGui.VoidHubKeySystem:Destroy()
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "VoidHubKeySystem"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+-- Nền mờ tối
+local backdrop = Instance.new("Frame")
+backdrop.Size = UDim2.fromScale(1, 1)
+backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+backdrop.BackgroundTransparency = 1
+backdrop.BorderSizePixel = 0
+backdrop.Parent = screenGui
+
+-- Card chính
+local basePos = UDim2.fromScale(0.5, 0.5)
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(404, 248)
+frame.Position = basePos
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.BackgroundColor3 = Color3.fromRGB(13, 13, 15)
+frame.BorderSizePixel = 0
+frame.BackgroundTransparency = 1
+frame.ClipsDescendants = true
+frame.Parent = screenGui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 18)
+frameCorner.Parent = frame
+
+local frameStroke = Instance.new("UIStroke")
+frameStroke.Color = Color3.fromRGB(44, 44, 52)
+frameStroke.Thickness = 1
+frameStroke.Transparency = 1
+frameStroke.Parent = frame
+
+local frameScale = Instance.new("UIScale")
+frameScale.Scale = 0.94
+frameScale.Parent = frame
+
+-- Tiêu đề Void Hub (gradient trắng bạc hiện đại)
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -110, 0, 34)
+title.Position = UDim2.fromOffset(24, 22)
+title.BackgroundTransparency = 1
+title.Text = "Void Hub"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 26
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextTransparency = 1
+title.Parent = frame
+
+local titleGradient = Instance.new("UIGradient")
+titleGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.65, Color3.fromRGB(235, 235, 242)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(155, 155, 168)),
+})
+titleGradient.Parent = title
+
+-- Badge AUTH góc phải
+local badge = Instance.new("TextLabel")
+badge.Size = UDim2.fromOffset(58, 24)
+badge.Position = UDim2.new(1, -82, 0, 27)
+badge.BackgroundColor3 = Color3.fromRGB(24, 24, 29)
+badge.Text = "AUTH"
+badge.TextColor3 = Color3.fromRGB(210, 210, 220)
+badge.Font = Enum.Font.GothamBold
+badge.TextSize = 10
+badge.BorderSizePixel = 0
+badge.BackgroundTransparency = 1
+badge.TextTransparency = 1
+badge.Parent = frame
+
+local badgeCorner = Instance.new("UICorner")
+badgeCorner.CornerRadius = UDim.new(0, 7)
+badgeCorner.Parent = badge
+
+local badgeStroke = Instance.new("UIStroke")
+badgeStroke.Color = Color3.fromRGB(52, 52, 60)
+badgeStroke.Thickness = 1
+badgeStroke.Transparency = 1
+badgeStroke.Parent = badge
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -48, 0, 18)
+subtitle.Position = UDim2.fromOffset(24, 56)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "Enter your access key to unlock"
+subtitle.TextColor3 = Color3.fromRGB(128, 128, 140)
+subtitle.Font = Enum.Font.Gotham
+subtitle.TextSize = 12
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.TextTransparency = 1
+subtitle.Parent = frame
+
+-- Ô nhập key (chống tràn viền khi key dài, không viền trắng)
+local textBox = Instance.new("TextBox")
+textBox.Size = UDim2.new(1, -48, 0, 46)
+textBox.Position = UDim2.fromOffset(24, 88)
+textBox.BackgroundColor3 = Color3.fromRGB(21, 21, 25)
+textBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+textBox.PlaceholderColor3 = Color3.fromRGB(102, 102, 114)
+textBox.PlaceholderText = "Enter license key..."
+textBox.Text = ""
+textBox.ClearTextOnFocus = false
+textBox.TextWrapped = false
+textBox.ClipsDescendants = true
+textBox.Font = Enum.Font.GothamMedium
+textBox.TextSize = 14
+textBox.TextXAlignment = Enum.TextXAlignment.Left
+textBox.BorderSizePixel = 0
+textBox.BackgroundTransparency = 1
+textBox.TextTransparency = 1
+textBox.Parent = frame
+
+local boxCorner = Instance.new("UICorner")
+boxCorner.CornerRadius = UDim.new(0, 12)
+boxCorner.Parent = textBox
+
+local boxPadding = Instance.new("UIPadding")
+boxPadding.PaddingLeft = UDim.new(0, 14)
+boxPadding.PaddingRight = UDim.new(0, 14)
+boxPadding.Parent = textBox
+
+-- Toast / Pill thông báo hiện đại
+local statusPill = Instance.new("Frame")
+statusPill.Size = UDim2.new(1, -48, 0, 28)
+statusPill.Position = UDim2.fromOffset(24, 142)
+statusPill.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+statusPill.BorderSizePixel = 0
+statusPill.BackgroundTransparency = 1
+statusPill.ClipsDescendants = true
+statusPill.Parent = frame
+
+local pillCorner = Instance.new("UICorner")
+pillCorner.CornerRadius = UDim.new(0, 8)
+pillCorner.Parent = statusPill
+
+local pillStroke = Instance.new("UIStroke")
+pillStroke.Color = Color3.fromRGB(48, 48, 56)
+pillStroke.Thickness = 1
+pillStroke.Transparency = 1
+pillStroke.Parent = statusPill
+
+local statusDot = Instance.new("Frame")
+statusDot.Size = UDim2.fromOffset(6, 6)
+statusDot.Position = UDim2.new(0, 10, 0.5, -3)
+statusDot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+statusDot.BorderSizePixel = 0
+statusDot.BackgroundTransparency = 1
+statusDot.Parent = statusPill
+
+local dotCorner = Instance.new("UICorner")
+dotCorner.CornerRadius = UDim.new(1, 0)
+dotCorner.Parent = statusDot
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -26, 1, 0)
+statusLabel.Position = UDim2.fromOffset(22, 0)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Ready for verification"
+statusLabel.TextColor3 = Color3.fromRGB(165, 165, 178)
+statusLabel.Font = Enum.Font.GothamMedium
+statusLabel.TextSize = 11
+statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.TextTransparency = 1
+statusLabel.Parent = statusPill
+
+-- Hàng 2 nút chia rõ ràng (khoảng cách 12px ở giữa)
+local buttonGap = 12
+
+-- Nút Check Key (Trắng chữ đen)
+local checkBtn = Instance.new("TextButton")
+checkBtn.Size = UDim2.new(0.5, -(24 + buttonGap / 2), 0, 44)
+checkBtn.Position = UDim2.fromOffset(24, 180)
+checkBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+checkBtn.TextColor3 = Color3.fromRGB(12, 12, 14)
+checkBtn.Text = "Check Key"
+checkBtn.Font = Enum.Font.GothamBold
+checkBtn.TextSize = 14
+checkBtn.AutoButtonColor = false
+checkBtn.BorderSizePixel = 0
+checkBtn.BackgroundTransparency = 1
+checkBtn.TextTransparency = 1
+checkBtn.Parent = frame
+
+local checkCorner = Instance.new("UICorner")
+checkCorner.CornerRadius = UDim.new(0, 12)
+checkCorner.Parent = checkBtn
+
+-- Nút Get Key (Đen viền xám tách biệt)
+local getKeyBtn = Instance.new("TextButton")
+getKeyBtn.Size = UDim2.new(0.5, -(24 + buttonGap / 2), 0, 44)
+getKeyBtn.Position = UDim2.new(0.5, buttonGap / 2, 0, 180)
+getKeyBtn.BackgroundColor3 = Color3.fromRGB(23, 23, 28)
+getKeyBtn.TextColor3 = Color3.fromRGB(240, 240, 248)
+getKeyBtn.Text = "Get Key"
+getKeyBtn.Font = Enum.Font.GothamSemibold
+getKeyBtn.TextSize = 14
+getKeyBtn.AutoButtonColor = false
+getKeyBtn.BorderSizePixel = 0
+getKeyBtn.BackgroundTransparency = 1
+getKeyBtn.TextTransparency = 1
+getKeyBtn.Parent = frame
+
+local getKeyCorner = Instance.new("UICorner")
+getKeyCorner.CornerRadius = UDim.new(0, 12)
+getKeyCorner.Parent = getKeyBtn
+
+local getKeyStroke = Instance.new("UIStroke")
+getKeyStroke.Color = Color3.fromRGB(64, 64, 76)
+getKeyStroke.Thickness = 1
+getKeyStroke.Transparency = 1
+getKeyStroke.Parent = getKeyBtn
+
+local function setStatus(kind, message)
+	local bg, stroke, dot, text
+	if kind == "error" then
+		bg = Color3.fromRGB(36, 17, 20)
+		stroke = Color3.fromRGB(145, 52, 62)
+		dot = Color3.fromRGB(255, 92, 104)
+		text = Color3.fromRGB(255, 175, 182)
+	elseif kind == "success" then
+		bg = Color3.fromRGB(24, 24, 28)
+		stroke = Color3.fromRGB(220, 220, 230)
+		dot = Color3.fromRGB(255, 255, 255)
+		text = Color3.fromRGB(255, 255, 255)
+	else
+		bg = Color3.fromRGB(22, 22, 26)
+		stroke = Color3.fromRGB(48, 48, 56)
+		dot = Color3.fromRGB(170, 170, 182)
+		text = Color3.fromRGB(185, 185, 196)
+	end
+
+	statusLabel.Text = message
+	TweenService:Create(statusPill, TweenInfo.new(0.2), { BackgroundColor3 = bg }):Play()
+	TweenService:Create(pillStroke, TweenInfo.new(0.2), { Color = stroke }):Play()
+	TweenService:Create(statusDot, TweenInfo.new(0.2), { BackgroundColor3 = dot }):Play()
+	TweenService:Create(statusLabel, TweenInfo.new(0.2), { TextColor3 = text }):Play()
+end
+
+-- Intro animation
+local intro = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+TweenService:Create(backdrop, intro, { BackgroundTransparency = 0.58 }):Play()
+TweenService:Create(frameScale, intro, { Scale = 1 }):Play()
+TweenService:Create(frame, intro, { BackgroundTransparency = 0 }):Play()
+TweenService:Create(frameStroke, intro, { Transparency = 0 }):Play()
+TweenService:Create(title, intro, { TextTransparency = 0 }):Play()
+TweenService:Create(badge, intro, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+TweenService:Create(badgeStroke, intro, { Transparency = 0 }):Play()
+TweenService:Create(subtitle, intro, { TextTransparency = 0 }):Play()
+TweenService:Create(textBox, intro, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+TweenService:Create(statusPill, intro, { BackgroundTransparency = 0.15 }):Play()
+TweenService:Create(pillStroke, intro, { Transparency = 0 }):Play()
+TweenService:Create(statusDot, intro, { BackgroundTransparency = 0 }):Play()
+TweenService:Create(statusLabel, intro, { TextTransparency = 0 }):Play()
+TweenService:Create(checkBtn, intro, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+TweenService:Create(getKeyBtn, intro, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+TweenService:Create(getKeyStroke, intro, { Transparency = 0 }):Play()
+
+-- Hover states
+checkBtn.MouseEnter:Connect(function()
+	TweenService:Create(checkBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(224, 224, 232) }):Play()
+end)
+checkBtn.MouseLeave:Connect(function()
+	TweenService:Create(checkBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(255, 255, 255) }):Play()
+end)
+
+getKeyBtn.MouseEnter:Connect(function()
+	TweenService:Create(getKeyBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(36, 36, 44) }):Play()
+end)
+getKeyBtn.MouseLeave:Connect(function()
+	TweenService:Create(getKeyBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(23, 23, 28) }):Play()
+end)
+
+-- Xóa chữ cùng lúc lắc nhẹ khi nhập sai
+local isShaking = false
+local function shakeAndClearSimultaneous()
+	if isShaking then return end
+	isShaking = true
+
+	setStatus("error", "Authentication failed — invalid key")
+	TweenService:Create(frameStroke, TweenInfo.new(0.14), { Color = Color3.fromRGB(185, 62, 74) }):Play()
+	TweenService:Create(textBox, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(34, 18, 21) }):Play()
+
+	-- Xóa chữ ngay khi bắt đầu lắc
+	textBox.Text = ""
+
+	task.spawn(function()
+		local offsets = { -11, 11, -8, 8, -5, 5, -2, 2, 0 }
+		for _, offset in ipairs(offsets) do
+			local t = TweenService:Create(
+				frame,
+				TweenInfo.new(0.042, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+				{ Position = UDim2.new(basePos.X.Scale, basePos.X.Offset + offset, basePos.Y.Scale, basePos.Y.Offset) }
+			)
+			t:Play()
+			t.Completed:Wait()
+		end
+
+		task.delay(0.35, function()
+			TweenService:Create(frameStroke, TweenInfo.new(0.25), { Color = Color3.fromRGB(44, 44, 52) }):Play()
+			TweenService:Create(textBox, TweenInfo.new(0.25), { BackgroundColor3 = Color3.fromRGB(21, 21, 25) }):Play()
+		end)
+
+		isShaking = false
+	end)
+end
+
+getKeyBtn.MouseButton1Click:Connect(function()
+	if setclipboard then
+		setclipboard(GET_KEY_URL)
+		setStatus("info", "Key link copied to clipboard")
+	else
+		setStatus("info", "Clipboard unavailable on this client")
+	end
+end)
+
+checkBtn.MouseButton1Click:Connect(function()
+	local userKey = textBox.Text
+	if isValidKey(userKey) then
+		saveKey(userKey)
+		setStatus("success", "Key verified — launching Void Hub")
+
+		local out = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+		TweenService:Create(frameScale, out, { Scale = 0.92 }):Play()
+		TweenService:Create(frame, out, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(backdrop, out, { BackgroundTransparency = 1 }):Play()
+		task.wait(0.25)
+
+		screenGui:Destroy()
+		local ok, err = pcall(loadMainUI)
+		if not ok then
+			warn("Failed to load UI:", err)
+		end
+	else
+		shakeAndClearSimultaneous()
+	end
+end)
